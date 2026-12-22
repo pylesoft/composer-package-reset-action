@@ -112,6 +112,29 @@ else:
         self.assertEqual(after, self.command(['git', 'rev-parse', 'HEAD']).stdout.strip())
         self.assertIn('outcome=unchanged', (self.root / 'output').read_text())
 
+    def test_explicit_branches_prepare_without_github_or_push(self):
+        self.manifest(targets=[CORE[0], CORE[3]])
+        before = self.publish_fixture()
+        (self.bin / 'gh').write_text('#!/bin/sh\nexit 1\n')
+        branches = {CORE[0]: 'master', CORE[3]: 'main'}
+        result = self.reset(RESET_PACKAGE_BRANCHES=json.dumps(branches), RESET_PUSH='false')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.locked()[CORE[0]], 'dev-master')
+        self.assertEqual(self.locked()[CORE[3]], 'dev-main')
+        self.assertIn('outcome=prepared', (self.root / 'output').read_text())
+        self.assertEqual(before, self.command(['git', 'rev-parse', 'origin/master']).stdout.strip())
+
+    def test_bad_or_incomplete_branch_map_fails_before_manifest_edits(self):
+        self.manifest(targets=[CORE[0]])
+        before = self.publish_fixture()
+        for branches in [{}, [], {'unknown/package': 'main'}, {CORE[0]: None},
+                         {CORE[0]: 'main as dev-other'}, {CORE[0]: 'bad..branch'}]:
+            with self.subTest(branches=branches):
+                result = self.reset(RESET_PACKAGE_BRANCHES=json.dumps(branches))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.command(['git', 'status', '--porcelain']).stdout, '')
+                self.assertEqual(before, self.command(['git', 'rev-parse', 'origin/master']).stdout.strip())
+
     def test_absent_packages_stay_absent_and_require_dev_stays_in_its_section(self):
         path = self.manifest(targets=[CORE[3]], development=True)
         self.publish_fixture()
