@@ -1,19 +1,33 @@
 # Restore Pyle development dependencies
 
-Reset every present Pyle core dependency to its owning repository's default branch, regenerate the matching Composer lock, and push both files in one commit.
+Reset every present Pyle core dependency to its configured development branch, regenerate the matching Composer lock, and push both files in one commit.
 
 ```yaml
 - uses: actions/checkout@v6
   with:
     ref: ${{ github.event.repository.default_branch }}
-    token: ${{ secrets.GH_ACTION_SPLIT_PACKAGES_TOKEN }}
 
 # Set up PHP/Composer and Composer authentication before running the action.
 - uses: pylesoft/composer-package-reset-action@v1.0.0
   with:
     development-branch: ${{ github.event.repository.default_branch }}
-    github-token: ${{ secrets.GH_ACTION_SPLIT_PACKAGES_TOKEN }}
+    github-token: ${{ secrets.PACKAGE_METADATA_TOKEN }}
 ```
+
+### Explicit package branches
+
+With the new action revision, pass `package-branches` under `with` instead of `github-token` to skip GitHub metadata lookups. Pin the revision that includes this input. The v1.0.0 example above only supports discovery.
+
+```yaml
+package-branches: |
+  {
+    "floorbox/cbox-framework": "main",
+    "floorbox/cbox-storefront-module": "main",
+    "pylesoft/admin": "master"
+  }
+```
+
+Include every core requirement across the selected manifests. An incomplete map fails before any edits. Update the map when a branch is renamed. Omitting the input keeps GitHub discovery and the existing repository overrides. Composer still needs access to the package registry.
 
 The composite action uses Bash and PHP, following the existing Composer package bump action's approach. The caller must check out a clean, current development branch and provide PHP, Composer, and Git push credentials. Run this workflow after normal publication and production synchronization, not during draft preparation or hotfixes.
 

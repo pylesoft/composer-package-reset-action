@@ -10,6 +10,9 @@ inputs:
   package-repositories:
     description: Optional JSON map overriding owning repositories for known core packages, for example in the dummy sandbox.
     default: '{}'
+  package-branches:
+    description: JSON object mapping required core packages to branches. Omit for GitHub default branch discovery.
+    default: ''
   github-token:
     description: Token used to read package repository default branches.
     default: ${{ github.token }}
@@ -40,6 +43,7 @@ runs:
         RESET_DEVELOPMENT_BRANCH: ${{ inputs.development-branch }}
         RESET_COMPOSER_FILES: ${{ inputs.composer-files }}
         RESET_PACKAGE_REPOSITORIES: ${{ inputs.package-repositories }}
+        RESET_PACKAGE_BRANCHES: ${{ inputs.package-branches }}
         RESET_COMMIT_MESSAGE: ${{ inputs.commit-message }}
         RESET_PUSH: ${{ inputs.push }}
       run: php "$GITHUB_ACTION_PATH/reset.php"

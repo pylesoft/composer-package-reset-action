@@ -125,25 +125,41 @@ function manifests(string $root): array
  */
 function developmentConstraints(array $packages, array $repositories): array
 {
+    $input = getenv('RESET_PACKAGE_BRANCHES');
     $branches = [];
     $constraints = [];
     sort($packages);
 
-    foreach ($packages as $package) {
-        $repository = $repositories[$package];
+    if ($input !== false && $input !== '') {
+        $map = json_decode($input, false, 512, JSON_THROW_ON_ERROR);
 
-        if (! isset($branches[$repository])) {
-            $branch = command(['gh', 'api', "repos/{$repository}", '--jq', '.default_branch']);
+        if (! $map instanceof stdClass || array_diff_key(get_object_vars($map), PACKAGE_REPOSITORIES) !== []) {
+            throw new RuntimeException('package-branches must map known Pyle core names.');
+        }
+
+        foreach ($map as $package => $branch) {
+            if (! is_string($branch) || ! preg_match('~^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$~D', $branch)) {
+                throw new RuntimeException("Invalid development branch for {$package}.");
+            }
+
+            command(['git', 'check-ref-format', '--branch', $branch]);
+        }
+    }
+
+    foreach ($packages as $package) {
+        if (isset($map)) {
+            $branch = $map->{$package} ?? throw new RuntimeException("Missing development branch for {$package}.");
+        } else {
+            $repository = $repositories[$package];
+            $branch = $branches[$repository] ??= command(['gh', 'api', "repos/{$repository}", '--jq', '.default_branch']);
 
             if ($branch === '' || $branch === 'null') {
                 throw new RuntimeException("No default branch found for {$repository}.");
             }
 
             command(['git', 'check-ref-format', '--branch', $branch]);
-            $branches[$repository] = $branch;
         }
 
-        $branch = $branches[$repository];
         $constraints[$package] = preg_match('/^\d+(?:\.\d+)*(?:\.x)?$/D', $branch) ? $branch.'-dev' : 'dev-'.$branch;
     }
 
@@ -206,7 +222,7 @@ function refreshAndValidateLock(string $path, array $packages, stdClass $before,
 
     foreach ($packages as $package) {
         if (($current[$package][0] ?? null) !== $constraints[$package]) {
-            throw new RuntimeException("{$path}: lock does not match the default branch for {$package}.");
+            throw new RuntimeException("{$path}: lock does not match the development branch for {$package}.");
         }
     }
 
